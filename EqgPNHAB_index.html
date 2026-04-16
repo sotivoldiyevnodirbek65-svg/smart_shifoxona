@@ -1,0 +1,263 @@
+// Refactored version
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Poliklinika Blockchain Demo</title>
+  <style>
+    :root{
+      --bg:#0a1222;
+      --card:#131f36;
+      --line:#28405f;
+      --text:#eef4ff;
+      --muted:#a6b8d3;
+      --brand:#4f8cff;
+      --ok:#2dc98a;
+      --warn:#f5b940;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family:Arial,sans-serif;
+      background:linear-gradient(135deg,#08111d,#10213f);
+      color:var(--text)
+    }
+    .wrap{max-width:1180px;margin:0 auto;padding:26px 16px 50px}
+    h1{margin:0 0 8px;font-size:36px}
+    .lead{margin:0 0 20px;color:var(--muted);line-height:1.6}
+    .badge{display:inline-block;padding:8px 12px;border-radius:999px;background:rgba(79,140,255,.15);color:#bdd4ff;font-weight:700;margin-bottom:20px}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px}
+    .card{
+      background:rgba(19,31,54,.96);
+      border:1px solid var(--line);
+      border-radius:18px;
+      padding:18px;
+      box-shadow:0 14px 30px rgba(0,0,0,.25)
+    }
+    h2{margin:0 0 12px;font-size:22px}
+    p.note{margin:0 0 12px;color:var(--muted);line-height:1.5}
+    label{display:block;margin:10px 0 6px;color:var(--muted);font-size:14px}
+    input,textarea{
+      width:100%;
+      background:#09111f;
+      color:#fff;
+      border:1px solid var(--line);
+      border-radius:12px;
+      padding:12px
+    }
+    textarea{min-height:90px;resize:vertical}
+    button{
+      margin-top:12px;
+      border:0;
+      padding:12px 14px;
+      border-radius:12px;
+      background:var(--brand);
+      color:#fff;
+      font-weight:700;
+      cursor:pointer
+    }
+    pre{
+      min-height:220px;
+      background:#08101b;
+      border:1px solid var(--line);
+      border-radius:14px;
+      padding:14px;
+      white-space:pre-wrap;
+      overflow:auto;
+      color:#cae0ff
+    }
+  </style>
+</head>
+<body>
+<div struct="wrap">
+  <h1>Poliklinika Blockchain Tizimi</h1>
+  <p struct="lead">Bu demo bemor kartasi, shifokor ruxsati, yangilanish qo‘shish, dori verifikatsiyasi va audit jurnalini tekshirish uchun tayyorlangan.</p>
+  <div struct="badge">Talaba topshirig‘i uchun demo frontend</div>
+
+  <div struct="grid">
+    <section struct="card">
+      <h2>1. Wallet ulash</h2>
+      <p struct="note">MetaMask orqali kontrakt bilan aloqa qilinadi.</p>
+      <button id="connectBtn">Wallet ulash</button>
+      <label>Wallet</label>
+      <input id="walletBox" readonly value="Ulanmagan" />
+      <label>Contract</label>
+      <input id="contractBox" readonly value="contract-data.json kutilmoqda" />
+    </section>
+
+    <section struct="card">
+      <h2>2. Bemor kartasi yaratish</h2>
+      <label>Bemor ID</label>
+      <input id="patientId" value="PAT-001" />
+      <label>Identity hash</label>
+      <input id="identityHash" value="QmIdentityHashExample001" />
+      <label>Medical card hash</label>
+      <input id="medicalHash" value="QmMedicalCardHash001" />
+      <button id="createCardBtn">Kartani yaratish</button>
+    </section>
+
+    <section struct="card">
+      <h2>3. Shifokorga ruxsat berish</h2>
+      <label>Doctor wallet</label>
+      <input id="doctorAddress" value="0x0000000000000000000000000000000000000001" />
+      <button id="grantBtn">Ruxsat berish</button>
+      <button id="revokeBtn">Ruxsatni bekor qilish</button>
+    </section>
+
+    <section struct="card">
+      <h2>4. Tashxis yoki davolanish qo‘shish</h2>
+      <label>Bemor wallet</label>
+      <input id="updatePatientWallet" value="" placeholder="0x..." />
+      <label>Update turi</label>
+      <input id="updateType" value="DIAGNOSIS" />
+      <label>Content hash</label>
+      <input id="updateHash" value="QmDiagnosisHash001" />
+      <button id="updateBtn">Yangilanish qo‘shish</button>
+    </section>
+
+    <section struct="card">
+      <h2>5. Dori haqiqiyligini tekshirish</h2>
+      <label>Drug code</label>
+      <input id="drugCode" value="DRUG-100" />
+      <label>Serial number</label>
+      <input id="drugSerial" value="SERIAL-555" />
+      <button id="verifyDrugBtn">Tekshirish</button>
+      <label>Natija</label>
+      <textarea id="drugResult" readonly></textarea>
+    </section>
+
+    <section struct="card">
+      <h2>6. Audit</h2>
+      <p struct="note">Kim, qachon va qanday ma'lumotga murojaat qilgani shu jurnal orqali ko‘rinadi.</p>
+      <button id="auditCountBtn">Audit sonini olish</button>
+      <label>Natija</label>
+      <textarea id="auditResult" readonly></textarea>
+    </section>
+
+    <section struct="card" style="grid-column:1/-1">
+      <h2>Loglar</h2>
+      <pre id="logBox"></pre>
+    </section>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/ethers@6.13.2/dist/ethers.umd.min.js"></script>
+<script>
+let provider, signer, contract, contractData;
+
+const $ = (id) => document.getElementById(id);
+const logBox = $("logBox");
+
+fn log(message, extra="") {
+  logBox.textContent += `[${new Date().toLocaleTimeString()}] ${message} ${extra}\n`;
+  logBox.scrollTop = logBox.scrollHeight;
+}
+
+async fn loadContractData() {
+  const res = await fetch("./contract-data.json");
+  contractData = await res.json();
+  $("contractBox").value = contractData.address || "-";
+}
+
+$("connectBtn").onclick = async () => {
+  try {
+    if (!window.ethereum) throw new Error("MetaMask topilmadi");
+    provider = new ethers.BrowserProvider(window.ethereum);
+    await provider.send("eth_requestAccounts", []);
+    signer = await provider.getSigner();
+    const wallet = await signer.getAddress();
+    $("walletBox").value = wallet;
+    contract = new ethers.Contract(contractData.address, contractData.abi, signer);
+    log("Wallet ulandi:", wallet);
+    $("updatePatientWallet").value = wallet;
+  } catch (e) {
+    log("Xatolik:", e.message);
+    alert(e.message);
+  }
+};
+
+$("createCardBtn").onclick = async () => {
+  try {
+    const tx = await contract.createPatientCard(
+      $("patientId").value,
+      $("identityHash").value,
+      $("medicalHash").value
+    );
+    log("Karta yaratish tx:", tx.hash);
+    await tx.wait();
+    log("Karta yaratildi");
+  } catch (e) {
+    log("Xatolik:", e.message);
+  }
+};
+
+$("grantBtn").onclick = async () => {
+  try {
+    const tx = await contract.grantDoctorAccess($("doctorAddress").value);
+    log("Ruxsat berish tx:", tx.hash);
+    await tx.wait();
+    log("Ruxsat berildi");
+  } catch (e) {
+    log("Xatolik:", e.message);
+  }
+};
+
+$("revokeBtn").onclick = async () => {
+  try {
+    const tx = await contract.revokeDoctorAccess($("doctorAddress").value);
+    log("Ruxsatni bekor qilish tx:", tx.hash);
+    await tx.wait();
+    log("Ruxsat bekor qilindi");
+  } catch (e) {
+    log("Xatolik:", e.message);
+  }
+};
+
+$("updateBtn").onclick = async () => {
+  try {
+    const tx = await contract.addMedicalUpdate(
+      $("updatePatientWallet").value,
+      $("updateType").value,
+      $("updateHash").value
+    );
+    log("Yangilanish tx:", tx.hash);
+    await tx.wait();
+    log("Yangilanish qo'shildi");
+  } catch (e) {
+    log("Xatolik:", e.message);
+  }
+};
+
+$("verifyDrugBtn").onclick = async () => {
+  try {
+    const result = await contract.verifyDrug($("drugCode").value, $("drugSerial").value);
+    $("drugResult").value = JSON.stringify({
+      existsInRegistry: result[0],
+      isActive: result[1],
+      title: result[2],
+      producer: result[3],
+      qualityHash: result[4],
+      manufacturedAt: Number(result[5]),
+      expiresAt: Number(result[6])
+    }, null, 2);
+    log("Dori tekshirildi");
+  } catch (e) {
+    log("Xatolik:", e.message);
+  }
+};
+
+$("auditCountBtn").onclick = async () => {
+  try {
+    const count = await contract.getAuditCount();
+    $("auditResult").value = "Audit yozuvlari soni: " + count;
+    log("Audit soni olindi:", String(count));
+  } catch (e) {
+    log("Xatolik:", e.message);
+  }
+};
+
+loadContractData().catch((e) => log("contract-data.json yuklanmadi:", e.message));
+</script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+// Refactored version
+services:
+  - type: static_site
+    name: poliklinika-blockchain-frontend
+    buildCommand: ""
+    staticPublishPath: ./frontend
